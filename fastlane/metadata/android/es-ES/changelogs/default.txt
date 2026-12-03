@@ -1,6 +1,6 @@
-• Hemos añadido un recordatorio diario (Ajustes > Recordatorio).
-  - Recibe un aviso al día, «Revisa tus metas de hoy», a la hora que elijas
-  - Solo pedimos permiso de notificaciones cuando lo activas
-• Ahora puedes poner una fecha límite a cada submeta.
-  - Las casillas muestran los días que quedan y se destacan cuando la fecha ha pasado
-• Al compartir un tablero, puedes elegir una imagen clara u oscura.
+• Ahora puedes deshacer lo que borres sin querer.
+  - Tras eliminar un tablero o vaciar una casilla, toca «Deshacer» antes de 5 segundos para recuperarlo
+• Nueva sección «Vencen pronto» en la pantalla de inicio.
+  - Reúne los subobjetivos de todos los tableros que vencen en 7 días o ya han vencido
+  - Toca uno para ir directamente a su tablero
+• Consulta en la pantalla de inicio cuántas tareas completaste este mes.

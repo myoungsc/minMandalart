@@ -1,6 +1,6 @@
-• Added a daily reminder (Settings > Reminder).
-  - Get one "Check today's goals" notification a day at the time you choose
-  - We only ask for notification permission when you turn it on
-• You can now set a due date on each sub-goal.
-  - Cells show the days left and stand out once the date has passed
-• When sharing a board, you can choose a light or dark image.
+• You can now undo accidental deletions.
+  - After deleting a board or clearing a cell, tap "Undo" within 5 seconds to bring it back
+• New "Due soon" section on the home screen.
+  - Shows sub-goals from all boards that are due within 7 days or overdue
+  - Tap one to go straight to its board
+• See how many items you completed this month on the home screen.
