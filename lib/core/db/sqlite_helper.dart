@@ -391,6 +391,30 @@ class SQLiteHelper {
     });
   }
 
+  /// 비우기 전 상태로 되돌린다. clearGoal은 행을 지우지 않으므로 goal id는 그대로다.
+  /// 진행률·마감일·수정 시각은 받은 값 그대로 쓴다. _syncGoalProgress를 부르지 않는다
+  /// (부르면 수정 시각이 지금으로 바뀐다).
+  Future<void> restoreGoal(Goal goal) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      // 되돌리기 전에 새로 넣은 항목이 있어도 비우기 전 상태와 똑같이 맞춘다.
+      await txn.delete(
+        'checklist_items',
+        where: 'goal_id = ?',
+        whereArgs: [goal.id],
+      );
+      await txn.update(
+        'goals',
+        goal.toMap()..remove('id'),
+        where: 'id = ?',
+        whereArgs: [goal.id],
+      );
+      for (final item in goal.checklistItems) {
+        await txn.insert('checklist_items', item.toMap()..remove('id'));
+      }
+    });
+  }
+
   /// 마감일은 시간 없이 날짜만 저장한다. null이면 지운다.
   Future<void> setGoalDueDate(int goalId, DateTime? date) async {
     final db = await database;

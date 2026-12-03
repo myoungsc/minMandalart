@@ -13,7 +13,8 @@
     "description_optional": "설명 (선택)",
     "description_hint": "이 목표를 세운 이유나 다짐을 적어 보세요",
     "center_hint": "예: 영어 회화 실력 향상",
-    "error": "문제가 생겼어요: {error}"
+    "error": "문제가 생겼어요: {error}",
+    "undo": "되돌리기"
   },
   "home": {
     "settings": "설정",
@@ -46,9 +47,10 @@
     "menu_share": "공유하기",
     "menu_delete": "보드 삭제",
     "delete_title": "보드를 삭제할까요?",
-    "delete_body": "‘{title}’의 모든 칸과 체크리스트가 함께 삭제되며, 되돌릴 수 없어요.",
+    "delete_body": "‘{title}’의 모든 칸과 체크리스트가 함께 삭제돼요.",
     "delete_cta": "삭제",
     "deleted": "보드를 삭제했어요",
+    "restored": "보드를 되돌렸어요",
     "days_left": "{days}일 남음",
     "days_over": "{days}일 지남",
     "due_today": "오늘 마감"
@@ -81,6 +83,7 @@
     "clear_body": "제목, 메모, 체크리스트가 모두 지워져요.",
     "clear_cta": "비우기",
     "cleared": "칸을 비웠어요",
+    "restored": "칸을 되돌렸어요",
     "due_date": "마감일",
     "due_none": "없음",
     "due_clear": "마감일 지우기"
