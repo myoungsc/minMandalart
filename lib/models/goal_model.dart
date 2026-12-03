@@ -251,17 +251,13 @@ class MandalartBoard {
 /// 홈 "마감 임박"의 한 줄. [days]는 남은 일수(오늘 0, 지났으면 음수).
 typedef DueGoal = ({MandalartBoard board, Goal goal, int days});
 
-/// 완료하지 않았고 마감이 [withinDays]일 안이거나 이미 지난 칸을 급한 순으로 돌려준다.
-List<DueGoal> dueSoonGoals(
-  List<MandalartBoard> boards,
-  DateTime today, {
-  int withinDays = 7,
-}) {
+/// 완료하지 않았고 마감이 7일 안이거나 이미 지난 칸을 급한 순으로 돌려준다.
+List<DueGoal> dueSoonGoals(List<MandalartBoard> boards, DateTime today) {
   final found = <DueGoal>[
     for (final board in boards)
       for (final goal in board.subGoals)
         if (goal.status == GoalStatus.todo || goal.status == GoalStatus.inProgress)
-          if (goal.daysLeft(now: today) case final days? when days <= withinDays)
+          if (goal.daysLeft(now: today) case final days? when days <= 7)
             (board: board, goal: goal, days: days),
   ];
   // List.sort는 같은 값의 순서를 보장하지 않는다. 같은 날이면 찾은 순서(보드 → 칸 위치)를 지킨다.

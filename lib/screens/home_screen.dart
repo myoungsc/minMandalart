@@ -313,7 +313,6 @@ class _HomeSummary extends ConsumerWidget {
     // 날짜가 바뀌면 남은 일수를 다시 계산하도록 오늘을 provider에서 읽는다.
     final today = ref.watch(todayProvider);
     final due = dueSoonGoals(boards, today);
-    if (done == 0 && due.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -341,12 +340,7 @@ class _HomeSummary extends ConsumerWidget {
           SettingsGroup(
             children: [
               for (final d in due.take(3))
-                _DueRow(
-                  board: d.board,
-                  goal: d.goal,
-                  days: d.days,
-                  onTap: () => onOpen(d.board),
-                ),
+                _DueRow(due: d, onTap: () => onOpen(d.board)),
             ],
           ),
           if (due.length > 3)
@@ -366,21 +360,15 @@ class _HomeSummary extends ConsumerWidget {
 
 /// 마감 임박 한 줄: 칸 제목, 보드 이름, 남은 일수. 누르면 보드를 연다.
 class _DueRow extends StatelessWidget {
-  final MandalartBoard board;
-  final Goal goal;
-  final int days;
+  final DueGoal due;
   final VoidCallback onTap;
 
-  const _DueRow({
-    required this.board,
-    required this.goal,
-    required this.days,
-    required this.onTap,
-  });
+  const _DueRow({required this.due, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final c = context.mm;
+    final (:board, :goal, :days) = due;
     return Semantics(
       // 행마다 별도 요소로 둔다. 합쳐지면 스크린리더가 행을 구분해 누를 수 없다.
       container: true,
