@@ -13,7 +13,8 @@
     "description_optional": "Description (facultatif)",
     "description_hint": "Notez pourquoi vous vous fixez cet objectif",
     "center_hint": "Ex. : Améliorer mon anglais à l'oral",
-    "error": "Une erreur est survenue : {error}"
+    "error": "Une erreur est survenue : {error}",
+    "undo": "Annuler"
   },
   "home": {
     "settings": "Réglages",
@@ -43,9 +44,10 @@
     "menu_share": "Partager",
     "menu_delete": "Supprimer le tableau",
     "delete_title": "Supprimer ce tableau ?",
-    "delete_body": "Toutes les cases et listes de « {title} » seront supprimées. Cette action est irréversible.",
+    "delete_body": "Toutes les cases et listes de « {title} » seront supprimées.",
     "delete_cta": "Supprimer",
     "deleted": "Tableau supprimé",
+    "restored": "Tableau restauré",
     "days_left": "J-{days}",
     "days_over": "Retard : {days} j",
     "due_today": "Jour J"
@@ -78,6 +80,7 @@
     "clear_body": "Le titre, la note et la liste seront effacés.",
     "clear_cta": "Vider",
     "cleared": "Case vidée",
+    "restored": "Case restaurée",
     "due_date": "Échéance",
     "due_none": "Aucune",
     "due_clear": "Supprimer l'échéance"

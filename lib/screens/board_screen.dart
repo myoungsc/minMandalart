@@ -647,12 +647,41 @@ Future<void> _deleteBoard(BuildContext context, WidgetRef ref, MandalartBoard bo
   final navigator = detailNavigatorKey.currentState;
   final snackContext = navigator?.context ?? context;
 
+  final MandalartBoard? snapshot;
+  try {
+    snapshot = await boards.deleteBoard(board.id!);
+  } catch (e) {
+    // 지우지 못했으면 보던 화면을 그대로 둔다.
+    if (snackContext.mounted) showMmError(messenger, e);
+    return;
+  }
+  // 지운 뒤에 닫는다. 먼저 닫으면 2단에서 갱신 전 목록의 첫 보드(지울 보드)를 다시 열 수 있다.
   if (isCurrent) {
     navigator?.popUntil((route) => route.isFirst);
     currentBoard.clearBoard();
   }
-  await boards.deleteBoard(board.id!);
-  if (snackContext.mounted) {
-    showMmSnack(messenger, snackContext, 'board.deleted'.tr());
-  }
+  if (!snackContext.mounted) return;
+  // 메뉴를 연 카드는 삭제와 함께 사라지므로 클로저 안에서 ref를 쓰지 않는다.
+  showMmSnack(
+    messenger,
+    snackContext,
+    'board.deleted'.tr(),
+    actionLabel: 'common.undo'.tr(),
+    onAction: snapshot == null
+        ? null
+        : () async {
+            try {
+              final id = await boards.restoreBoard(snapshot!);
+              if (!snackContext.mounted) return;
+              // 2단에서 보던 보드를 지웠다면 되돌린 보드를 다시 연다.
+              if (isCurrent && id != null && isTwoPane(snackContext)) {
+                await currentBoard.loadBoard(id);
+                if (!snackContext.mounted) return;
+              }
+              showMmSnack(messenger, snackContext, 'board.restored'.tr());
+            } catch (e) {
+              if (snackContext.mounted) showMmError(messenger, e);
+            }
+          },
+  );
 }
