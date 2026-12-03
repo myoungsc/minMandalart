@@ -13,6 +13,7 @@ class ChecklistItem {
   final bool isDone;
   final int position;
   final DateTime createdAt;
+  final DateTime? completedAt;
 
   ChecklistItem({
     this.id,
@@ -21,6 +22,7 @@ class ChecklistItem {
     this.isDone = false,
     required this.position,
     required this.createdAt,
+    this.completedAt,
   });
 
   Map<String, dynamic> toMap() {
@@ -31,6 +33,7 @@ class ChecklistItem {
       'is_done': isDone ? 1 : 0,
       'position': position,
       'created_at': createdAt.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
     };
   }
 
@@ -42,6 +45,10 @@ class ChecklistItem {
       isDone: (map['is_done'] as int) == 1,
       position: map['position'] as int,
       createdAt: DateTime.parse(map['created_at'] as String),
+      // 예전 백업 파일에는 이 키가 없다. 문자열로 비교하므로 UTC 표기도 로컬로 맞춘다.
+      completedAt: map['completed_at'] != null
+          ? DateTime.parse(map['completed_at'] as String).toLocal()
+          : null,
     );
   }
 }
@@ -57,6 +64,7 @@ class Goal {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? dueDate;
+  final DateTime? completedAt;
   final List<ChecklistItem> checklistItems;
 
   Goal({
@@ -70,6 +78,7 @@ class Goal {
     required this.createdAt,
     this.updatedAt,
     DateTime? dueDate,
+    this.completedAt,
     this.checklistItems = const [],
   }) : dueDate = dueDate == null ? null : dateOnly(dueDate);
 
@@ -102,6 +111,7 @@ class Goal {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'due_date': dueDate?.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
     };
   }
 
@@ -125,6 +135,9 @@ class Goal {
       dueDate: map['due_date'] != null
           ? DateTime.parse(map['due_date'] as String)
           : null,
+      completedAt: map['completed_at'] != null
+          ? DateTime.parse(map['completed_at'] as String).toLocal()
+          : null,
       checklistItems: checklistItems,
     );
   }
@@ -142,6 +155,8 @@ class Goal {
     DateTime? updatedAt,
     DateTime? dueDate,
     bool clearDueDate = false,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
     List<ChecklistItem>? checklistItems,
   }) {
     return Goal(
@@ -155,6 +170,7 @@ class Goal {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       dueDate: clearDueDate ? null : dueDate ?? this.dueDate,
+      completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
       checklistItems: checklistItems ?? this.checklistItems,
     );
   }
@@ -230,4 +246,25 @@ class MandalartBoard {
     final totalProgress = filledGoals.fold<int>(0, (sum, goal) => sum + goal.progress);
     return totalProgress ~/ filledGoals.length;
   }
+}
+
+/// 홈 "마감 임박"의 한 줄. [days]는 남은 일수(오늘 0, 지났으면 음수).
+typedef DueGoal = ({MandalartBoard board, Goal goal, int days});
+
+/// 완료하지 않았고 마감이 7일 안이거나 이미 지난 칸을 급한 순으로 돌려준다.
+List<DueGoal> dueSoonGoals(List<MandalartBoard> boards, DateTime today) {
+  final found = <DueGoal>[
+    for (final board in boards)
+      for (final goal in board.subGoals)
+        if (goal.status == GoalStatus.todo || goal.status == GoalStatus.inProgress)
+          if (goal.daysLeft(now: today) case final days? when days <= 7)
+            (board: board, goal: goal, days: days),
+  ];
+  // List.sort는 같은 값의 순서를 보장하지 않는다. 같은 날이면 찾은 순서(보드 → 칸 위치)를 지킨다.
+  final indexed = found.indexed.toList()
+    ..sort((a, b) {
+      final byDays = a.$2.days.compareTo(b.$2.days);
+      return byDays != 0 ? byDays : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in indexed) e.$2];
 }

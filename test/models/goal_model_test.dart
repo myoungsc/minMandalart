@@ -297,6 +297,103 @@ void main() {
     });
   });
 
+  group('완료 시각', () {
+    final at = DateTime(2026, 12, 3, 9, 30, 15);
+    final goal = Goal(
+      id: 1,
+      title: '칸',
+      parentId: 1,
+      position: 0,
+      progress: 100,
+      createdAt: DateTime(2026),
+      completedAt: at,
+    );
+    final item = ChecklistItem(
+      id: 2,
+      goalId: 1,
+      title: '항목',
+      isDone: true,
+      position: 0,
+      createdAt: DateTime(2026),
+      completedAt: at,
+    );
+
+    test('toMap → fromMap 왕복 후 시각까지 같다', () {
+      expect(Goal.fromMap(goal.toMap()).completedAt, at);
+      expect(ChecklistItem.fromMap(item.toMap()).completedAt, at);
+    });
+
+    test('completed_at 키가 없는 map도 읽힌다', () {
+      expect(Goal.fromMap(goal.toMap()..remove('completed_at')).completedAt, isNull);
+      expect(
+        ChecklistItem.fromMap(item.toMap()..remove('completed_at')).completedAt,
+        isNull,
+      );
+    });
+
+    test('UTC 표기의 완료 시각은 로컬로 읽는다', () {
+      final map = goal.toMap()..['completed_at'] = '2026-12-03T01:00:00.000Z';
+      final read = Goal.fromMap(map).completedAt!;
+      expect(read.isUtc, isFalse);
+      expect(read.isAtSameMomentAs(DateTime.utc(2026, 12, 3, 1)), isTrue);
+    });
+
+    test('copyWith는 clearCompletedAt으로 지우고, 생략하면 유지한다', () {
+      expect(goal.copyWith(clearCompletedAt: true).completedAt, isNull);
+      expect(goal.copyWith(title: '수정').completedAt, at);
+    });
+  });
+
+  group('dueSoonGoals', () {
+    final today = DateTime(2026, 12, 3);
+
+    Goal cell(int position, {String title = '칸', int? inDays, int progress = 0}) => Goal(
+          id: position,
+          title: title,
+          parentId: 1,
+          position: position,
+          progress: progress,
+          createdAt: DateTime(2026),
+          dueDate: inDays == null ? null : today.add(Duration(days: inDays)),
+        );
+
+    MandalartBoard board(int id, List<Goal> goals) =>
+        MandalartBoard(id: id, centerGoal: '보드$id', createdAt: DateTime(2026), subGoals: goals);
+
+    test('7일 안이거나 지난 미완료 칸만 급한 순으로, 같은 날은 보드 → 위치 순서다', () {
+      final boards = [
+        board(1, [
+          cell(0, inDays: 3),
+          cell(1, inDays: 8),
+          cell(2, inDays: 0),
+          cell(3, inDays: 1, progress: 100),
+          cell(4, title: '', inDays: 1),
+          cell(5),
+          cell(6, inDays: 3, progress: 50),
+        ]),
+        board(2, [cell(0, inDays: 7), cell(1, inDays: -2), cell(2, inDays: 3)]),
+      ];
+
+      final due = dueSoonGoals(boards, today);
+
+      expect(due.map((d) => d.days), [-2, 0, 3, 3, 3, 7]);
+      expect(
+        due.map((d) => (d.board.id, d.goal.position)),
+        [(2, 1), (1, 2), (1, 0), (1, 6), (2, 2), (2, 0)],
+      );
+    });
+
+    test('today에 시간이 있어도 날짜만 비교한다', () {
+      final boards = [
+        board(1, [cell(0, inDays: 0), cell(1, inDays: 7), cell(2, inDays: 8)]),
+      ];
+      expect(
+        dueSoonGoals(boards, DateTime(2026, 12, 3, 23, 59)).map((d) => d.days),
+        [0, 7],
+      );
+    });
+  });
+
   test('ChecklistItem fromMap 변환 테스트', () {
     final item = ChecklistItem.fromMap({
       'id': 1,
