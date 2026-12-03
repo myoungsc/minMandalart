@@ -27,7 +27,8 @@
     "error_title": "보드를 불러오지 못했어요",
     "error_body": "기기에 저장된 데이터를 읽는 중 문제가 생겼어요. 다시 시도해 주세요.",
     "retry": "다시 시도",
-    "pick_board": "보드를 고르면 여기에 표시돼요"
+    "pick_board": "보드를 고르면 여기에 표시돼요",
+    "monthly_done": "이번 달 완료 {count}개"
   },
   "board": {
     "stats": "완료 {done}칸 · 채움 {filled}/8칸",

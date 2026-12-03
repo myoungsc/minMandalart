@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mandalart/core/backup/backup_codec.dart';
 import 'package:mandalart/models/goal_model.dart';
 
+final _doneAt = DateTime(2026, 2, 3, 4, 5, 6);
+
 MandalartBoard _board() {
   final now = DateTime(2026, 1, 2, 3, 4, 5);
   return MandalartBoard(
@@ -22,9 +24,10 @@ MandalartBoard _board() {
           position: p,
           progress: p == 0 ? 50 : (p == 1 ? 100 : 0),
           createdAt: now,
+          completedAt: p == 1 ? _doneAt : null,
           checklistItems: p == 0
               ? [
-                  ChecklistItem(id: 1, goalId: 70, title: '1주차', isDone: true, position: 0, createdAt: now),
+                  ChecklistItem(id: 1, goalId: 70, title: '1주차', isDone: true, position: 0, createdAt: now, completedAt: _doneAt),
                   ChecklistItem(id: 2, goalId: 70, title: '2주차', position: 1, createdAt: now),
                 ]
               : const [],
@@ -59,6 +62,28 @@ void main() {
       ('2주차', false, 1),
     ]);
     expect(board.subGoals[1].progress, 100);
+    expect(board.subGoals[1].completedAt, _doneAt);
+    expect(first.completedAt, isNull);
+    expect(first.checklistItems.map((i) => i.completedAt), [_doneAt, null]);
+  });
+
+  test('completed_at과 due_date 키가 없는 옛 백업도 읽힌다', () {
+    final json = _edited((r) {
+      for (final g in _goals(r).cast<Map<String, dynamic>>()) {
+        g
+          ..remove('completed_at')
+          ..remove('due_date');
+        for (final c in (g['checklist'] as List).cast<Map<String, dynamic>>()) {
+          c.remove('completed_at');
+        }
+      }
+    });
+    final board = decodeBackup(json).single;
+
+    expect(board.subGoals[1].progress, 100);
+    expect(board.subGoals[1].completedAt, isNull);
+    expect(board.subGoals[1].dueDate, isNull);
+    expect(board.subGoals[0].checklistItems.first.completedAt, isNull);
   });
 
   test('머리 정보를 담는다', () {

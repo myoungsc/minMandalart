@@ -219,6 +219,7 @@ class _BoardListPane extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const _HomeSummary(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
                       child: Row(
@@ -277,6 +278,37 @@ class _BoardListPane extends ConsumerWidget {
                 ),
               );
             },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 보드 목록 위의 요약: 이번 달 완료 개수.
+class _HomeSummary extends ConsumerWidget {
+  const _HomeSummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final done = ref.watch(monthlyCompletedProvider).valueOrNull ?? 0;
+    if (done == 0) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'home.monthly_done'.tr(namedArgs: {'count': '$done'}),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
         ),
       ],

@@ -27,7 +27,8 @@
     "error_title": "No se pudieron cargar los tableros",
     "error_body": "Hubo un problema al leer los datos guardados en el dispositivo. Inténtalo de nuevo.",
     "retry": "Reintentar",
-    "pick_board": "Elige un tablero para verlo aquí"
+    "pick_board": "Elige un tablero para verlo aquí",
+    "monthly_done": "Completadas este mes: {count}"
   },
   "board": {
     "stats": "{done} listas · {filled}/8 llenas",

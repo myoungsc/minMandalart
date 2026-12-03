@@ -20,7 +20,7 @@ class SQLiteHelper {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       // SQLite는 연결마다 외래 키가 꺼져 있어 켜야 ON DELETE CASCADE가 동작함
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createDB,
@@ -32,8 +32,31 @@ class SQLiteHelper {
     if (oldVersion < 2) await migrateToV2(db);
     if (oldVersion < 3) await _createChecklistTable(db);
     if (oldVersion < 4) await db.execute('ALTER TABLE goals ADD COLUMN due_date TEXT');
+    if (oldVersion < 5) await _addCompletedAt(db);
   }
 
+  /// v5: 완료한 시각. 기존 완료 항목은 null로 둔다(과거 시각을 지어내지 않는다).
+  static Future<void> _addCompletedAt(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE goals ADD COLUMN completed_at TEXT');
+    await db.execute('ALTER TABLE checklist_items ADD COLUMN completed_at TEXT');
+  }
+
+  /// 진행률과 완료 시각을 함께 쓰는 SET 절. 인자 순서: [progress, progress, now, now].
+  /// - 100 미만이 되면 완료 시각을 지운다.
+  /// - 이미 100이던 칸은 완료 시각을 그대로 둔다(첫 완료 시각 유지).
+  /// - 100 미만에서 100이 되는 순간에만 지금 시각을 쓴다.
+  /// SQLite는 SET의 오른쪽 식을 모두 바꾸기 전 값으로 계산하므로 CASE 안의 progress는 이전 진행률이다.
+  static const _progressSet = '''
+    progress = ?,
+    completed_at = CASE
+      WHEN ? < 100 THEN NULL
+      WHEN progress >= 100 THEN completed_at
+      ELSE ?
+    END,
+    updated_at = ?
+  ''';
+
+  // completed_at은 여기에 넣지 않는다. upgrade()의 v3에서도 불리므로 넣으면 v5의 ALTER가 중복 컬럼으로 실패한다.
   static Future<void> _createChecklistTable(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE checklist_items (
@@ -102,6 +125,7 @@ class SQLiteHelper {
     ''');
 
     await _createChecklistTable(db);
+    await _addCompletedAt(db);
   }
 
   // MandalartBoard CRUD Operations
@@ -195,6 +219,25 @@ class SQLiteHelper {
     return boards;
   }
 
+  /// [from] 이후에 사용자가 직접 완료 표시한 개수.
+  /// 체크리스트 항목은 항목 수만큼, 체크리스트가 없는 칸은 칸 하나로 센다.
+  /// 체크리스트가 있는 칸은 항목으로 이미 셌으므로 다시 세지 않는다.
+  Future<int> countCompletedSince(DateTime from) async {
+    final db = await database;
+    final since = from.toIso8601String();
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        (SELECT COUNT(*) FROM checklist_items WHERE completed_at >= ?) +
+        (SELECT COUNT(*) FROM goals g
+          WHERE g.completed_at >= ?
+            AND NOT EXISTS (SELECT 1 FROM checklist_items c WHERE c.goal_id = g.id)) AS n
+      ''',
+      [since, since],
+    );
+    return rows.first['n'] as int;
+  }
+
   /// 보드를 칸·체크리스트까지 한 트랜잭션으로 넣는다. id는 새로 발급하고 새 보드 id 목록을 반환한다.
   /// [replace]면 기존 보드를 모두 지운 뒤 넣는다(CASCADE로 칸·체크리스트도 삭제).
   Future<List<int>> importBoards(List<MandalartBoard> boards, {required bool replace}) async {
@@ -218,14 +261,15 @@ class SQLiteHelper {
             ..remove('id')
             ..['parent_id'] = boardId
             ..['progress'] = progress;
+          // 손으로 고친 백업이 "완료가 아닌데 완료 시각이 있는" 상태를 만들지 못하게 한다.
+          if (progress < 100) goalMap['completed_at'] = null;
           final goalId = await txn.insert('goals', goalMap);
           for (final item in items) {
-            await txn.insert(
-              'checklist_items',
-              item.toMap()
-                ..remove('id')
-                ..['goal_id'] = goalId,
-            );
+            final itemMap = item.toMap()
+              ..remove('id')
+              ..['goal_id'] = goalId;
+            if (!item.isDone) itemMap['completed_at'] = null;
+            await txn.insert('checklist_items', itemMap);
           }
         }
       }
@@ -336,6 +380,7 @@ class SQLiteHelper {
           'description': null,
           'progress': 0,
           'due_date': null,
+          'completed_at': null,
           'updated_at': DateTime.now().toIso8601String(),
         },
         where: 'id = ?',
@@ -361,13 +406,15 @@ class SQLiteHelper {
   /// 체크리스트가 없는 칸만 완료 표시할 수 있다. 있으면 진행률은 항목으로 계산된다.
   Future<void> setGoalCompleted(int goalId, bool isCompleted) async {
     final db = await database;
+    final progress = isCompleted ? 100 : 0;
+    final now = DateTime.now().toIso8601String();
     await db.rawUpdate(
       '''
-      UPDATE goals SET progress = ?, updated_at = ?
+      UPDATE goals SET $_progressSet
       WHERE id = ?
         AND NOT EXISTS (SELECT 1 FROM checklist_items WHERE goal_id = ?)
       ''',
-      [isCompleted ? 100 : 0, DateTime.now().toIso8601String(), goalId, goalId],
+      [progress, progress, now, now, goalId, goalId],
     );
   }
 
@@ -392,11 +439,19 @@ class SQLiteHelper {
   Future<void> setChecklistItemDone(ChecklistItem item, bool isDone) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.update(
-        'checklist_items',
-        {'is_done': isDone ? 1 : 0},
-        where: 'id = ?',
-        whereArgs: [item.id],
+      final done = isDone ? 1 : 0;
+      await txn.rawUpdate(
+        '''
+        UPDATE checklist_items SET
+          completed_at = CASE
+            WHEN ? = 0 THEN NULL
+            WHEN is_done = 1 THEN completed_at
+            ELSE ?
+          END,
+          is_done = ?
+        WHERE id = ?
+        ''',
+        [done, DateTime.now().toIso8601String(), done, item.id],
       );
       await _syncGoalProgress(txn, item.goalId);
     });
@@ -416,17 +471,15 @@ class SQLiteHelper {
 
   /// 완료 항목 수 / 전체 항목 수. 항목이 하나도 없으면 0으로 되돌린다.
   Future<void> _syncGoalProgress(DatabaseExecutor db, int goalId) async {
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(is_done) * 100 / COUNT(*), 0) AS progress FROM checklist_items WHERE goal_id = ?',
+      [goalId],
+    );
+    final progress = rows.first['progress'] as int;
+    final now = DateTime.now().toIso8601String();
     await db.rawUpdate(
-      '''
-      UPDATE goals SET
-        progress = COALESCE(
-          (SELECT SUM(is_done) * 100 / COUNT(*) FROM checklist_items WHERE goal_id = ?),
-          0
-        ),
-        updated_at = ?
-      WHERE id = ?
-      ''',
-      [goalId, DateTime.now().toIso8601String(), goalId],
+      'UPDATE goals SET $_progressSet WHERE id = ?',
+      [progress, progress, now, now, goalId],
     );
   }
 

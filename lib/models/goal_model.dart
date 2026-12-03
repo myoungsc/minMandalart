@@ -13,6 +13,7 @@ class ChecklistItem {
   final bool isDone;
   final int position;
   final DateTime createdAt;
+  final DateTime? completedAt;
 
   ChecklistItem({
     this.id,
@@ -21,6 +22,7 @@ class ChecklistItem {
     this.isDone = false,
     required this.position,
     required this.createdAt,
+    this.completedAt,
   });
 
   Map<String, dynamic> toMap() {
@@ -31,6 +33,7 @@ class ChecklistItem {
       'is_done': isDone ? 1 : 0,
       'position': position,
       'created_at': createdAt.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
     };
   }
 
@@ -42,6 +45,10 @@ class ChecklistItem {
       isDone: (map['is_done'] as int) == 1,
       position: map['position'] as int,
       createdAt: DateTime.parse(map['created_at'] as String),
+      // 예전 백업 파일에는 이 키가 없다.
+      completedAt: map['completed_at'] != null
+          ? DateTime.parse(map['completed_at'] as String)
+          : null,
     );
   }
 }
@@ -57,6 +64,7 @@ class Goal {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? dueDate;
+  final DateTime? completedAt;
   final List<ChecklistItem> checklistItems;
 
   Goal({
@@ -70,6 +78,7 @@ class Goal {
     required this.createdAt,
     this.updatedAt,
     DateTime? dueDate,
+    this.completedAt,
     this.checklistItems = const [],
   }) : dueDate = dueDate == null ? null : dateOnly(dueDate);
 
@@ -102,6 +111,7 @@ class Goal {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'due_date': dueDate?.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
     };
   }
 
@@ -125,6 +135,9 @@ class Goal {
       dueDate: map['due_date'] != null
           ? DateTime.parse(map['due_date'] as String)
           : null,
+      completedAt: map['completed_at'] != null
+          ? DateTime.parse(map['completed_at'] as String)
+          : null,
       checklistItems: checklistItems,
     );
   }
@@ -142,6 +155,8 @@ class Goal {
     DateTime? updatedAt,
     DateTime? dueDate,
     bool clearDueDate = false,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
     List<ChecklistItem>? checklistItems,
   }) {
     return Goal(
@@ -155,6 +170,7 @@ class Goal {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       dueDate: clearDueDate ? null : dueDate ?? this.dueDate,
+      completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
       checklistItems: checklistItems ?? this.checklistItems,
     );
   }

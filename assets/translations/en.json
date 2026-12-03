@@ -27,7 +27,8 @@
     "error_title": "Couldn't load your boards",
     "error_body": "There was a problem reading data saved on this device. Please try again.",
     "retry": "Try again",
-    "pick_board": "Pick a board to see it here"
+    "pick_board": "Pick a board to see it here",
+    "monthly_done": "Done this month: {count}"
   },
   "board": {
     "stats": "{done} done · {filled}/8 filled",

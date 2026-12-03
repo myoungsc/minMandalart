@@ -492,6 +492,75 @@ void main() {
       expect((await reload()).dueDate, isNull);
     });
 
+    test('완료 토글: 처음 완료한 시각을 남기고, 다시 완료해도 유지하며, 풀면 지운다', () async {
+      await helper.setGoalCompleted(goal.id!, true);
+      final first = (await reload()).completedAt;
+      expect(first, isNotNull);
+
+      await helper.setGoalCompleted(goal.id!, true);
+      expect((await reload()).completedAt, first);
+
+      await helper.setGoalCompleted(goal.id!, false);
+      expect((await reload()).completedAt, isNull);
+    });
+
+    test('체크리스트: 항목마다 완료 시각을 남기고, 칸은 100%가 될 때 남는다', () async {
+      await helper.addChecklistItem(goal.id!, 'A');
+      await helper.addChecklistItem(goal.id!, 'B');
+      var items = (await reload()).checklistItems;
+
+      await helper.setChecklistItemDone(items[0], true);
+      var current = await reload();
+      expect(current.checklistItems.map((i) => i.completedAt != null), [true, false]);
+      expect(current.completedAt, isNull);
+
+      await helper.setChecklistItemDone(items[1], true);
+      current = await reload();
+      expect(current.completedAt, isNotNull);
+      final firstAt = current.checklistItems[0].completedAt;
+
+      await helper.setChecklistItemDone(items[1], false);
+      current = await reload();
+      expect(current.completedAt, isNull);
+      expect(current.checklistItems[1].completedAt, isNull);
+      expect(current.checklistItems[0].completedAt, firstAt);
+    });
+
+    test('완료 시각이 없던 옛 완료 칸에 다시 완료를 써도 시각을 지어내지 않는다', () async {
+      await (await helper.database)
+          .update('goals', {'progress': 100}, where: 'id = ?', whereArgs: [goal.id]);
+
+      await helper.setGoalCompleted(goal.id!, true);
+
+      expect((await reload()).completedAt, isNull);
+    });
+
+    test('칸 비우기는 완료 시각도 지운다', () async {
+      await helper.setGoalCompleted(goal.id!, true);
+      await helper.clearGoal(goal.id!);
+      expect((await reload()).completedAt, isNull);
+    });
+
+    test('countCompletedSince: 항목은 항목 수만큼, 체크리스트 없는 칸은 하나로 센다', () async {
+      final from = DateTime.now().subtract(const Duration(minutes: 1));
+      final before = await helper.countCompletedSince(from);
+
+      await helper.setGoalCompleted(goal.id!, true);
+      expect(await helper.countCompletedSince(from), before + 1);
+
+      final other = (await helper.readMandalartBoard(boardId))!.subGoals[1];
+      await helper.addChecklistItem(other.id!, 'A');
+      await helper.addChecklistItem(other.id!, 'B');
+      final board = (await helper.readMandalartBoard(boardId))!;
+      for (final item in board.subGoals[1].checklistItems) {
+        await helper.setChecklistItemDone(item, true);
+      }
+      expect(await helper.countCompletedSince(from), before + 3);
+
+      final later = DateTime.now().add(const Duration(minutes: 1));
+      expect(await helper.countCompletedSince(later), 0);
+    });
+
     test('v3 DB를 v4로 올리면 기존 목표가 유지되고 마감일을 쓸 수 있다', () async {
       final dir = await Directory.systemTemp.createTemp('mandalart');
       addTearDown(() => dir.delete(recursive: true));
@@ -551,6 +620,77 @@ void main() {
 
       await v4.update('goals', {'due_date': '2026-12-25T00:00:00.000'});
       expect(Goal.fromMap((await v4.query('goals')).single).dueDate, DateTime(2026, 12, 25));
+    });
+
+    test('v4 DB를 v5로 올리면 기존 데이터가 유지되고 완료 시각을 쓸 수 있다', () async {
+      final dir = await Directory.systemTemp.createTemp('mandalart');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/upgrade.db';
+
+      // _createDB는 v5 스키마를 만들므로 v4 스키마를 직접 쓴다.
+      final v4 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 4,
+          onCreate: (db, _) async {
+            await db.execute(
+              'CREATE TABLE mandalart_boards (id INTEGER PRIMARY KEY AUTOINCREMENT, center_goal TEXT NOT NULL, description TEXT, created_at TEXT NOT NULL, updated_at TEXT)',
+            );
+            await db.execute(
+              'CREATE TABLE goals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT, parent_id INTEGER NOT NULL, position INTEGER NOT NULL, is_completed INTEGER NOT NULL, progress INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT, due_date TEXT, FOREIGN KEY (parent_id) REFERENCES mandalart_boards (id) ON DELETE CASCADE)',
+            );
+            await db.execute(
+              'CREATE TABLE checklist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, goal_id INTEGER NOT NULL, title TEXT NOT NULL, is_done INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY (goal_id) REFERENCES goals (id) ON DELETE CASCADE)',
+            );
+            await db.insert('mandalart_boards', {
+              'id': 1,
+              'center_goal': '보드',
+              'created_at': '2026-01-01T00:00:00.000',
+            });
+            await db.insert('goals', {
+              'id': 1,
+              'title': '완료한 목표',
+              'parent_id': 1,
+              'position': 0,
+              'is_completed': 0,
+              'progress': 100,
+              'created_at': '2026-01-01T00:00:00.000',
+            });
+            await db.insert('checklist_items', {
+              'goal_id': 1,
+              'title': '완료한 항목',
+              'is_done': 1,
+              'position': 0,
+              'created_at': '2026-01-01T00:00:00.000',
+            });
+          },
+        ),
+      );
+      await v4.close();
+
+      final v5 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(version: 5, onUpgrade: SQLiteHelper.upgrade),
+      );
+      addTearDown(v5.close);
+
+      expect(await v5.getVersion(), 5);
+      final goal = Goal.fromMap((await v5.query('goals')).single);
+      expect(goal.title, '완료한 목표');
+      expect(goal.progress, 100);
+      expect(goal.completedAt, isNull);
+      final item = ChecklistItem.fromMap((await v5.query('checklist_items')).single);
+      expect(item.isDone, isTrue);
+      expect(item.completedAt, isNull);
+
+      const at = '2026-12-03T10:00:00.000';
+      await v5.update('goals', {'completed_at': at});
+      await v5.update('checklist_items', {'completed_at': at});
+      expect(Goal.fromMap((await v5.query('goals')).single).completedAt, DateTime.parse(at));
+      expect(
+        ChecklistItem.fromMap((await v5.query('checklist_items')).single).completedAt,
+        DateTime.parse(at),
+      );
     });
 
     test('보드를 삭제하면 항목도 함께 삭제된다', () async {
@@ -634,6 +774,39 @@ void main() {
       expect(goals.first['progress'], 40);
       expect(await v3.query('checklist_items'), isEmpty);
     });
+
+    // v3 단계에서 만든 checklist_items에 v5의 ALTER가 중복 컬럼으로 실패하지 않는지 확인한다.
+    test('v1 DB를 v5로 올려도 열린다', () async {
+      final dir = await Directory.systemTemp.createTemp('mandalart');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/upgrade.db';
+
+      final v1 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await db.execute(
+              'CREATE TABLE mandalart_boards (id INTEGER PRIMARY KEY AUTOINCREMENT, center_goal TEXT NOT NULL, description TEXT, created_at TEXT NOT NULL, updated_at TEXT)',
+            );
+            await db.execute(
+              'CREATE TABLE goals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT, parent_id INTEGER NOT NULL, position INTEGER NOT NULL, is_completed INTEGER NOT NULL, progress INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT, FOREIGN KEY (parent_id) REFERENCES mandalart_boards (id) ON DELETE CASCADE)',
+            );
+          },
+        ),
+      );
+      await v1.close();
+
+      final v5 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(version: 5, onUpgrade: SQLiteHelper.upgrade),
+      );
+      addTearDown(v5.close);
+
+      expect(await v5.getVersion(), 5);
+      final columns = await v5.rawQuery('PRAGMA table_info(checklist_items)');
+      expect(columns.map((c) => c['name']), contains('completed_at'));
+    });
   });
 
   // 싱글톤 DB를 다른 테스트와 함께 쓴다. 교체는 전부 지우므로 이 그룹은 파일 맨 끝에 둔다.
@@ -695,6 +868,32 @@ void main() {
       expect(goal.progress, 33);
       expect(goal.updatedAt, updated);
       expect(board.subGoals[1].progress, 100, reason: '체크리스트 없는 칸은 파일 값');
+    });
+
+    test('완료 시각은 완료인 칸과 항목만 남기고, 아니면 지운다', () async {
+      final at = DateTime(2025, 6, 1, 12);
+      final board = backupBoard('완료 시각');
+      final goals = board.subGoals;
+      final fileBoard = board.copyWith(
+        subGoals: [
+          goals[0].copyWith(
+            checklistItems: [
+              ChecklistItem(id: 1, goalId: 9990, title: 'a', isDone: true, position: 0, createdAt: created, completedAt: at),
+              ChecklistItem(id: 2, goalId: 9990, title: 'b', position: 1, createdAt: created, completedAt: at),
+            ],
+          ),
+          goals[1].copyWith(completedAt: at),
+          goals[2].copyWith(title: '진행 칸', progress: 40, completedAt: at),
+          ...goals.skip(3),
+        ],
+      );
+
+      final ids = await helper.importBoards([fileBoard], replace: false);
+      final saved = (await helper.readMandalartBoard(ids.single))!.subGoals;
+
+      expect(saved[1].completedAt, at);
+      expect(saved[2].completedAt, isNull);
+      expect(saved[0].checklistItems.map((i) => i.completedAt), [at, null]);
     });
 
     test('교체: 기존 보드를 모두 지우고 파일 보드만 남는다', () async {

@@ -297,6 +297,46 @@ void main() {
     });
   });
 
+  group('완료 시각', () {
+    final at = DateTime(2026, 12, 3, 9, 30, 15);
+    final goal = Goal(
+      id: 1,
+      title: '칸',
+      parentId: 1,
+      position: 0,
+      progress: 100,
+      createdAt: DateTime(2026),
+      completedAt: at,
+    );
+    final item = ChecklistItem(
+      id: 2,
+      goalId: 1,
+      title: '항목',
+      isDone: true,
+      position: 0,
+      createdAt: DateTime(2026),
+      completedAt: at,
+    );
+
+    test('toMap → fromMap 왕복 후 시각까지 같다', () {
+      expect(Goal.fromMap(goal.toMap()).completedAt, at);
+      expect(ChecklistItem.fromMap(item.toMap()).completedAt, at);
+    });
+
+    test('completed_at 키가 없는 map도 읽힌다', () {
+      expect(Goal.fromMap(goal.toMap()..remove('completed_at')).completedAt, isNull);
+      expect(
+        ChecklistItem.fromMap(item.toMap()..remove('completed_at')).completedAt,
+        isNull,
+      );
+    });
+
+    test('copyWith는 clearCompletedAt으로 지우고, 생략하면 유지한다', () {
+      expect(goal.copyWith(clearCompletedAt: true).completedAt, isNull);
+      expect(goal.copyWith(title: '수정').completedAt, at);
+    });
+  });
+
   test('ChecklistItem fromMap 변환 테스트', () {
     final item = ChecklistItem.fromMap({
       'id': 1,

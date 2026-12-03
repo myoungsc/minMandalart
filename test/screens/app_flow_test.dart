@@ -77,8 +77,16 @@ class _FakeDb implements SQLiteHelper {
   Goal _syncProgress(Goal goal, List<ChecklistItem> items) {
     final done = items.where((i) => i.isDone).length;
     final progress = items.isEmpty ? 0 : done * 100 ~/ items.length;
-    return goal.copyWith(checklistItems: items, progress: progress);
+    return _withProgress(goal.copyWith(checklistItems: items), progress);
   }
+
+  /// DB의 _progressSet과 같은 규칙: 처음 100이 될 때만 지금 시각, 이미 100이면 유지, 100 미만이면 null.
+  Goal _withProgress(Goal goal, int progress) => progress < 100
+      ? goal.copyWith(progress: progress, clearCompletedAt: true)
+      : goal.copyWith(
+          progress: progress,
+          completedAt: goal.progress >= 100 ? goal.completedAt : DateTime.now(),
+        );
 
   @override
   Future<List<MandalartBoard>> readAllMandalartBoards() async {
@@ -143,6 +151,7 @@ class _FakeDb implements SQLiteHelper {
         clearDescription: true,
         progress: 0,
         clearDueDate: true,
+        clearCompletedAt: true,
         checklistItems: const [],
       ),
     );
@@ -157,7 +166,7 @@ class _FakeDb implements SQLiteHelper {
   Future<void> setGoalCompleted(int goalId, bool isCompleted) async {
     final goal = _goal(goalId);
     if (goal.checklistItems.isNotEmpty) return;
-    _replaceGoal(goal.copyWith(progress: isCompleted ? 100 : 0));
+    _replaceGoal(_withProgress(goal, isCompleted ? 100 : 0));
   }
 
   @override
@@ -193,6 +202,11 @@ class _FakeDb implements SQLiteHelper {
               isDone: isDone,
               position: i.position,
               createdAt: i.createdAt,
+              completedAt: !isDone
+                  ? null
+                  : i.isDone
+                      ? i.completedAt
+                      : DateTime.now(),
             )
           else
             i,
@@ -210,6 +224,17 @@ class _FakeDb implements SQLiteHelper {
 
   @override
   Future<List<MandalartBoard>> readAllBoardsFull() async => [...boards];
+
+  @override
+  Future<int> countCompletedSince(DateTime from) async {
+    bool since(DateTime? at) => at != null && !at.isBefore(from);
+    var count = 0;
+    for (final goal in boards.expand((b) => b.subGoals)) {
+      count += goal.checklistItems.where((i) => since(i.completedAt)).length;
+      if (goal.checklistItems.isEmpty && since(goal.completedAt)) count++;
+    }
+    return count;
+  }
 
   @override
   Future<List<int>> importBoards(List<MandalartBoard> boards, {required bool replace}) async {
@@ -367,6 +392,33 @@ void main() {
       expect(db.boards, isEmpty);
       expect(find.text('home.empty_title'), findsOneWidget);
       expect(find.text('board.deleted'), findsOneWidget);
+    });
+  });
+
+  group('홈 요약', () {
+    testWidgets('완료가 없으면 이번 달 완료 줄이 없다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      expect(find.text('home.monthly_done'), findsNothing);
+    });
+
+    testWidgets('완료 토글을 켜면 홈에 이번 달 완료가 보이고, 풀면 사라진다', (tester) async {
+      Future<void> toggleAndGoHome() async {
+        await openBoard(tester);
+        await tapAndSettle(tester, find.text('Old'));
+        await tapAndSettle(tester, find.byType(Switch));
+        await tapAndSettle(tester, find.text('common.done'));
+        await tapAndSettle(tester, find.byIcon(Icons.arrow_back_rounded));
+      }
+
+      await pumpApp(tester, boards: [_board(progress: 0)]);
+
+      await toggleAndGoHome();
+      expect(savedGoal().completedAt, isNotNull);
+      expect(find.text('home.monthly_done'), findsOneWidget);
+
+      await toggleAndGoHome();
+      expect(savedGoal().completedAt, isNull);
+      expect(find.text('home.monthly_done'), findsNothing);
     });
   });
 

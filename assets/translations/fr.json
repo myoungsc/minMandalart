@@ -27,7 +27,8 @@
     "error_title": "Impossible de charger les tableaux",
     "error_body": "Un problème est survenu lors de la lecture des données de cet appareil. Veuillez réessayer.",
     "retry": "Réessayer",
-    "pick_board": "Choisissez un tableau pour l'afficher ici"
+    "pick_board": "Choisissez un tableau pour l'afficher ici",
+    "monthly_done": "Terminées ce mois-ci : {count}"
   },
   "board": {
     "stats": "{done} faites · {filled}/8 remplies",
