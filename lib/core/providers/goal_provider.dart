@@ -54,13 +54,25 @@ class MandalartBoardsNotifier extends StateNotifier<AsyncValue<List<MandalartBoa
     await loadBoards();
   }
 
-  Future<void> deleteBoard(int id) async {
+  /// 지운 보드를 체크리스트까지 돌려준다(되돌리기에 쓴다). 실패하면 null.
+  Future<MandalartBoard?> deleteBoard(int id) async {
     try {
+      final snapshot = await _db.readMandalartBoard(id);
       await _db.deleteMandalartBoard(id);
       await loadBoards();
+      return snapshot;
     } catch (e, stack) {
       state = AsyncValue.error(e, stack);
+      return null;
     }
+  }
+
+  /// [deleteBoard]가 돌려준 보드를 다시 넣는다. id는 새로 발급되므로 새 id를 돌려준다.
+  /// 실패는 호출한 화면으로 던진다.
+  Future<int?> restoreBoard(MandalartBoard board) async {
+    final ids = await _db.importBoards([board], replace: false);
+    await loadBoards();
+    return ids.firstOrNull;
   }
 }
 
@@ -107,8 +119,15 @@ class CurrentBoardNotifier extends StateNotifier<MandalartBoard?> {
     );
   }
 
-  Future<void> clearGoal(int goalId) =>
-      _writeAndRefresh(() => _db.clearGoal(goalId));
+  /// 비우기 전의 칸(체크리스트 포함)을 돌려준다(되돌리기에 쓴다). 저장 실패는 호출한 쪽으로 전달한다.
+  Future<Goal?> clearGoal(int goalId) async {
+    final snapshot = state?.subGoals.where((g) => g.id == goalId).firstOrNull;
+    await _writeAndRefresh(() => _db.clearGoal(goalId));
+    return snapshot;
+  }
+
+  Future<void> restoreGoal(Goal goal) =>
+      _writeAndRefresh(() => _db.restoreGoal(goal));
 
   Future<void> setGoalDueDate(int goalId, DateTime? date) =>
       _writeAndRefresh(() => _db.setGoalDueDate(goalId, date));

@@ -13,7 +13,8 @@
     "description_optional": "説明(任意)",
     "description_hint": "この目標を立てた理由や決意を書いてみましょう",
     "center_hint": "例:英会話を上達させる",
-    "error": "問題が発生しました: {error}"
+    "error": "問題が発生しました: {error}",
+    "undo": "元に戻す"
   },
   "home": {
     "settings": "設定",
@@ -43,9 +44,10 @@
     "menu_share": "共有",
     "menu_delete": "ボードを削除",
     "delete_title": "ボードを削除しますか?",
-    "delete_body": "「{title}」のすべてのマスとチェックリストが削除され、元に戻せません。",
+    "delete_body": "「{title}」のすべてのマスとチェックリストが削除されます。",
     "delete_cta": "削除",
     "deleted": "ボードを削除しました",
+    "restored": "ボードを元に戻しました",
     "days_left": "あと{days}日",
     "days_over": "{days}日超過",
     "due_today": "今日まで"
@@ -78,6 +80,7 @@
     "clear_body": "タイトル、メモ、チェックリストがすべて消去されます。",
     "clear_cta": "クリア",
     "cleared": "マスをクリアしました",
+    "restored": "マスを元に戻しました",
     "due_date": "期限",
     "due_none": "なし",
     "due_clear": "期限を削除"

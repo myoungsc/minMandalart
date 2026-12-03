@@ -455,12 +455,30 @@ Future<bool> showConfirmDialog(
   return confirmed == true;
 }
 
-void showMmSnack(ScaffoldMessengerState messenger, BuildContext context, String message) {
+void showMmSnack(
+  ScaffoldMessengerState messenger,
+  BuildContext context,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
   final c = context.mm;
+  final hasAction = actionLabel != null && onAction != null;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
+        // 버튼이 있으면 누를 시간을 1초 더 준다.
+        duration: Duration(seconds: hasAction ? 5 : 4),
+        // Flutter 3.47은 action이 있으면 persist 기본값이 true라 시간이 지나도 사라지지 않는다.
+        persist: false,
+        action: hasAction
+            ? SnackBarAction(
+                label: actionLabel,
+                textColor: c.centerLabel,
+                onPressed: onAction,
+              )
+            : null,
         content: Row(
           children: [
             Icon(Icons.check_circle_rounded, size: 20, color: c.centerLabel),

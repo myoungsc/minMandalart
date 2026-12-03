@@ -651,8 +651,34 @@ Future<void> _deleteBoard(BuildContext context, WidgetRef ref, MandalartBoard bo
     navigator?.popUntil((route) => route.isFirst);
     currentBoard.clearBoard();
   }
-  await boards.deleteBoard(board.id!);
-  if (snackContext.mounted) {
-    showMmSnack(messenger, snackContext, 'board.deleted'.tr());
-  }
+  final snapshot = await boards.deleteBoard(board.id!);
+  if (!snackContext.mounted) return;
+  // 메뉴를 연 카드는 삭제와 함께 사라지므로 클로저 안에서 ref를 쓰지 않는다.
+  showMmSnack(
+    messenger,
+    snackContext,
+    'board.deleted'.tr(),
+    actionLabel: snapshot == null ? null : 'common.undo'.tr(),
+    onAction: snapshot == null
+        ? null
+        : () async {
+            try {
+              final id = await boards.restoreBoard(snapshot);
+              if (!snackContext.mounted) return;
+              // 2단에서 보던 보드를 지웠다면 되돌린 보드를 다시 연다.
+              if (isCurrent && id != null && isTwoPane(snackContext)) {
+                await currentBoard.loadBoard(id);
+                if (!snackContext.mounted) return;
+              }
+              showMmSnack(messenger, snackContext, 'board.restored'.tr());
+            } catch (e) {
+              if (!snackContext.mounted) return;
+              showMmSnack(
+                messenger,
+                snackContext,
+                'common.error'.tr(namedArgs: {'error': '$e'}),
+              );
+            }
+          },
+  );
 }

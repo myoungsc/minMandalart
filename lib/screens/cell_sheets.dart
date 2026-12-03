@@ -174,9 +174,35 @@ class _CellSheetState extends ConsumerState<_CellSheet> {
 
     // 닫을 때 대기 중인 저장이 비운 칸을 되살리지 않도록 먼저 취소
     _saveTimer?.cancel();
-    await _guard(_notifier.clearGoal(widget.goalId));
-    if (!mounted) return;
-    showMmSnack(_messenger, context, 'cell.cleared'.tr());
+    Goal? snapshot;
+    await _guard(_notifier.clearGoal(widget.goalId).then((goal) => snapshot = goal));
+    // 저장에 실패했으면 _guard가 오류를 보여 줬다. 비웠다고 알리지 않는다.
+    final goal = snapshot;
+    if (!mounted || goal == null) return;
+
+    // 시트가 닫힌 뒤에 눌리므로 ref와 이 State의 context를 쓰지 않는다.
+    // messenger.context는 Theme보다 위라 context.mm을 못 찾으므로 루트 Navigator의 context를 쓴다.
+    final notifier = _notifier;
+    final messenger = _messenger;
+    final rootContext = Navigator.of(context, rootNavigator: true).context;
+    showMmSnack(
+      messenger,
+      context,
+      'cell.cleared'.tr(),
+      actionLabel: 'common.undo'.tr(),
+      onAction: () async {
+        try {
+          await notifier.restoreGoal(goal);
+          if (rootContext.mounted) {
+            showMmSnack(messenger, rootContext, 'cell.restored'.tr());
+          }
+        } catch (e) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('common.error'.tr(namedArgs: {'error': '$e'}))),
+          );
+        }
+      },
+    );
     Navigator.pop(context);
   }
 

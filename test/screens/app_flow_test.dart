@@ -15,6 +15,7 @@ import 'package:mandalart/core/theme/app_theme.dart';
 import 'package:mandalart/core/widgets/mm_widgets.dart';
 import 'package:mandalart/models/goal_model.dart';
 import 'package:mandalart/screens/backup_screen.dart';
+import 'package:mandalart/screens/board_screen.dart';
 import 'package:mandalart/screens/home_screen.dart';
 import 'package:mandalart/screens/settings_screen.dart';
 import 'package:mandalart/screens/share_screen.dart';
@@ -147,6 +148,9 @@ class _FakeDb implements SQLiteHelper {
       ),
     );
   }
+
+  @override
+  Future<void> restoreGoal(Goal goal) async => _replaceGoal(goal);
 
   @override
   Future<void> setGoalDueDate(int goalId, DateTime? date) async {
@@ -978,6 +982,165 @@ void main() {
       expect(boards, hasLength(1));
       expect(boards.single.centerGoal, 'Center');
       expect(boards.single.subGoals.first.title, 'Old');
+    });
+  });
+
+  group('되돌리기', () {
+    Future<void> deleteFromCard(WidgetTester tester) async {
+      await tapAndSettle(tester, find.byIcon(Icons.more_vert_rounded));
+      await tapAndSettle(tester, find.text('board.menu_delete'));
+      await tapAndSettle(tester, find.text('board.delete_cta'));
+    }
+
+    Future<void> clearOldCell(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('cell.clear'));
+      await tapAndSettle(tester, find.text('cell.clear'));
+      await tapAndSettle(tester, find.text('cell.clear_cta'));
+    }
+
+    testWidgets('보드를 삭제한 뒤 되돌리기를 누르면 내용 그대로 돌아온다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await deleteFromCard(tester);
+      expect(db.boards, isEmpty);
+
+      await tapAndSettle(tester, find.text('common.undo'));
+      expect(db.boards, hasLength(1));
+      expect(find.text('Center'), findsOneWidget);
+      expect(find.text('board.restored'), findsOneWidget);
+      expect(savedGoal().title, 'Old');
+      expect(savedGoal().description, 'Old memo');
+    });
+
+    testWidgets('보드 삭제 뒤 5초가 지나면 되돌리기 버튼이 사라진다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await deleteFromCard(tester);
+      expect(find.text('common.undo'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('common.undo'), findsNothing);
+      expect(db.boards, isEmpty);
+    });
+
+    testWidgets('칸 비우기 뒤 되돌리기를 누르면 제목, 메모, 진행률이 돌아온다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await openBoard(tester);
+      await tapAndSettle(tester, find.text('Old'));
+      await clearOldCell(tester);
+      expect(savedGoal().title, '');
+
+      await tapAndSettle(tester, find.text('common.undo'));
+      expect(savedGoal().title, 'Old');
+      expect(savedGoal().description, 'Old memo');
+      expect(savedGoal().progress, 80);
+      expect(find.text('cell.restored'), findsOneWidget);
+    });
+
+    testWidgets('입력 중 비우고 되돌려도 대기 중 저장이 칸을 다시 바꾸지 않는다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await openBoard(tester);
+      await tapAndSettle(tester, find.text('Old'));
+      await tester.enterText(sheetField(), 'Typing');
+      await tester.pump();
+      await clearOldCell(tester);
+
+      await tapAndSettle(tester, find.text('common.undo'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(savedGoal().title, 'Old');
+      expect(savedGoal().description, 'Old memo');
+      expect(savedGoal().progress, 80);
+    });
+
+    testWidgets('2단에서 보던 보드를 지우고 되돌리면 그 보드가 다시 열린다', (tester) async {
+      await pumpApp(
+        tester,
+        boards: [_board(), _board(id: 2, title: 'Second')],
+        width: 1000,
+      );
+      Finder detailText(String text) =>
+          find.descendant(of: find.byType(BoardScreen), matching: find.text(text));
+      expect(detailText('Center'), findsWidgets);
+
+      await tapAndSettle(
+        tester,
+        find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.more_vert_rounded)),
+      );
+      await tapAndSettle(tester, find.text('board.menu_delete'));
+      await tapAndSettle(tester, find.text('board.delete_cta'));
+      // 지운 뒤에는 남은 첫 보드가 열린다.
+      expect(detailText('Second'), findsWidgets);
+      expect(detailText('Center'), findsNothing);
+
+      await tapAndSettle(tester, find.text('common.undo'));
+      expect(find.text('board.share'), findsOneWidget);
+      expect(detailText('Center'), findsWidgets);
+      expect(detailText('Second'), findsNothing);
+      expect(find.text('board.restored'), findsOneWidget);
+    });
+
+    group('provider', () {
+      late ProviderContainer container;
+
+      setUp(() {
+        final board = _board();
+        final old = board.subGoals.first;
+        db = _FakeDb()
+          ..boards.add(
+            board.copyWith(
+              subGoals: [
+                old.copyWith(
+                  checklistItems: [
+                    ChecklistItem(
+                      id: 500,
+                      goalId: old.id!,
+                      title: 'A',
+                      isDone: true,
+                      position: 0,
+                      createdAt: DateTime(2026),
+                    ),
+                  ],
+                ),
+                ...board.subGoals.skip(1),
+              ],
+            ),
+          );
+        container = ProviderContainer(
+          overrides: [databaseProvider.overrideWithValue(db)],
+        );
+      });
+
+      tearDown(() => container.dispose());
+
+      test('deleteBoard가 돌려준 보드를 restoreBoard에 넣으면 같은 내용으로 돌아온다', () async {
+        final boards = container.read(mandalartBoardsProvider.notifier);
+        await boards.loadBoards();
+
+        final snapshot = await boards.deleteBoard(1);
+        expect(container.read(mandalartBoardsProvider).value, isEmpty);
+
+        final id = await boards.restoreBoard(snapshot!);
+        final restored = container.read(mandalartBoardsProvider).value!.single;
+        expect(restored.id, id);
+        expect(restored.centerGoal, 'Center');
+        expect(restored.subGoals.first.title, 'Old');
+        expect(restored.subGoals.first.checklistItems.single.title, 'A');
+      });
+
+      test('clearGoal이 돌려준 칸을 restoreGoal에 넣으면 비우기 전과 같다', () async {
+        final current = container.read(currentBoardProvider.notifier);
+        await current.loadBoard(1);
+        final before = container.read(currentBoardProvider)!.subGoals.first;
+
+        final snapshot = await current.clearGoal(before.id!);
+        expect(container.read(currentBoardProvider)!.subGoals.first.title, '');
+
+        await current.restoreGoal(snapshot!);
+        final after = container.read(currentBoardProvider)!.subGoals.first;
+        expect(after.title, before.title);
+        expect(after.description, before.description);
+        expect(after.progress, before.progress);
+        expect(after.checklistItems.map((i) => (i.title, i.isDone)), [('A', true)]);
+      });
     });
   });
 

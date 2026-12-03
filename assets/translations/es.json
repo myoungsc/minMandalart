@@ -13,7 +13,8 @@
     "description_optional": "Descripción (opcional)",
     "description_hint": "Escribe por qué te propones este objetivo",
     "center_hint": "Ej.: Mejorar mi inglés hablado",
-    "error": "Se produjo un error: {error}"
+    "error": "Se produjo un error: {error}",
+    "undo": "Deshacer"
   },
   "home": {
     "settings": "Ajustes",
@@ -43,9 +44,10 @@
     "menu_share": "Compartir",
     "menu_delete": "Eliminar tablero",
     "delete_title": "¿Eliminar este tablero?",
-    "delete_body": "Se eliminarán todas las casillas y listas de «{title}». No se puede deshacer.",
+    "delete_body": "Se eliminarán todas las casillas y listas de «{title}».",
     "delete_cta": "Eliminar",
     "deleted": "Tablero eliminado",
+    "restored": "Tablero restaurado",
     "days_left": "Faltan {days} d",
     "days_over": "Retraso: {days} d",
     "due_today": "Vence hoy"
@@ -78,6 +80,7 @@
     "clear_body": "Se borrarán el título, la nota y la lista.",
     "clear_cta": "Vaciar",
     "cleared": "Casilla vaciada",
+    "restored": "Casilla restaurada",
     "due_date": "Fecha límite",
     "due_none": "Sin fecha",
     "due_clear": "Quitar fecha límite"

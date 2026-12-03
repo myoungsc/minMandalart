@@ -587,6 +587,60 @@ void main() {
       expect(listed.subGoals.first.progress, 100);
     });
 
+    test('칸을 비운 뒤 restoreGoal로 되돌리면 비우기 전과 같다', () async {
+      await helper.updateGoalText(goal.id!, '제목', '메모');
+      await helper.setGoalDueDate(goal.id!, DateTime(2026, 12, 25));
+      await helper.addChecklistItem(goal.id!, 'A');
+      await helper.addChecklistItem(goal.id!, 'B');
+      await helper.setChecklistItemDone((await reload()).checklistItems.first, true);
+      final snapshot = await reload();
+      expect(snapshot.progress, 50);
+
+      await helper.clearGoal(goal.id!);
+      await helper.restoreGoal(snapshot);
+
+      final restored = await reload();
+      expect(restored.title, '제목');
+      expect(restored.description, '메모');
+      expect(restored.progress, 50);
+      expect(restored.dueDate, DateTime(2026, 12, 25));
+      expect(restored.updatedAt, snapshot.updatedAt);
+      expect(restored.checklistItems.map((i) => (i.title, i.isDone, i.position)), [
+        ('A', true, 0),
+        ('B', false, 1),
+      ]);
+    });
+
+    test('되돌리기 전에 새로 넣은 항목은 남지 않는다', () async {
+      await helper.updateGoalText(goal.id!, '제목', null);
+      await helper.addChecklistItem(goal.id!, 'A');
+      final snapshot = await reload();
+
+      await helper.clearGoal(goal.id!);
+      await helper.addChecklistItem(goal.id!, '새 항목');
+      await helper.restoreGoal(snapshot);
+
+      expect((await reload()).checklistItems.map((i) => i.title), ['A']);
+    });
+
+    test('deleteBoard가 돌려준 보드를 restoreBoard에 넣으면 새 id로 같은 내용이 생긴다', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await helper.updateGoalText(goal.id!, '제목', null);
+      await helper.addChecklistItem(goal.id!, 'A');
+      final boards = container.read(mandalartBoardsProvider.notifier);
+
+      final snapshot = await boards.deleteBoard(boardId);
+      expect(await helper.readMandalartBoard(boardId), isNull);
+
+      final newId = await boards.restoreBoard(snapshot!);
+      expect(newId, isNot(boardId));
+      final restored = (await helper.readMandalartBoard(newId!))!;
+      expect(restored.subGoals, hasLength(8));
+      expect(restored.subGoals.first.title, '제목');
+      expect(restored.subGoals.first.checklistItems.single.title, 'A');
+    });
+
     test('v1 DB를 v3로 올리면 기존 목표가 유지되고 체크리스트를 쓸 수 있다', () async {
       final dir = await Directory.systemTemp.createTemp('mandalart');
       addTearDown(() => dir.delete(recursive: true));
