@@ -471,7 +471,8 @@ void showMmSnack(
         // 버튼이 있으면 누를 시간을 1초 더 준다.
         duration: Duration(seconds: hasAction ? 5 : 4),
         // Flutter 3.47은 action이 있으면 persist 기본값이 true라 시간이 지나도 사라지지 않는다.
-        persist: false,
+        // 스크린 리더 사용자는 5초 안에 버튼까지 가기 어려우므로 그때만 계속 띄운다.
+        persist: hasAction && MediaQuery.accessibleNavigationOf(context),
         action: hasAction
             ? SnackBarAction(
                 label: actionLabel,
@@ -487,6 +488,15 @@ void showMmSnack(
           ],
         ),
       ),
+    );
+}
+
+/// 오류 알림. 성공 알림([showMmSnack])과 구분되도록 체크 아이콘 없이 띄운다.
+void showMmError(ScaffoldMessengerState messenger, Object error) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text('common.error'.tr(namedArgs: {'error': '$error'}))),
     );
 }
 

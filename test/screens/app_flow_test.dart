@@ -59,6 +59,7 @@ class _FakeDb implements SQLiteHelper {
   final boards = <MandalartBoard>[];
   int _nextId = 100;
   bool failRead = false;
+  bool failWrite = false;
 
   Goal _goal(int id) =>
       boards.expand((b) => b.subGoals).firstWhere((g) => g.id == id);
@@ -121,6 +122,7 @@ class _FakeDb implements SQLiteHelper {
 
   @override
   Future<int> deleteMandalartBoard(int id) async {
+    if (failWrite) throw Exception('write failed');
     boards.removeWhere((b) => b.id == id);
     return 1;
   }
@@ -138,6 +140,7 @@ class _FakeDb implements SQLiteHelper {
 
   @override
   Future<void> clearGoal(int goalId) async {
+    if (failWrite) throw Exception('write failed');
     _replaceGoal(
       _goal(goalId).copyWith(
         title: '',
@@ -1051,6 +1054,51 @@ void main() {
       expect(savedGoal().progress, 80);
     });
 
+    testWidgets('스크린 리더가 켜져 있으면 5초가 지나도 되돌리기 버튼이 남아 있다', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpApp(tester, boards: [_board()]);
+      await deleteFromCard(tester);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('common.undo'), findsOneWidget);
+    });
+
+    testWidgets('보드 삭제에 실패하면 보던 화면이 남고 삭제했다고 알리지 않는다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await openBoard(tester);
+      db.failWrite = true;
+
+      await tapAndSettle(
+        tester,
+        find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.more_vert_rounded)),
+      );
+      await tapAndSettle(tester, find.text('board.menu_delete'));
+      await tapAndSettle(tester, find.text('board.delete_cta'));
+
+      expect(db.boards, hasLength(1));
+      expect(find.text('board.share'), findsOneWidget);
+      expect(find.text('board.deleted'), findsNothing);
+      expect(find.text('common.error'), findsOneWidget);
+    });
+
+    testWidgets('칸 비우기에 실패하면 입력 중이던 제목은 그대로 저장된다', (tester) async {
+      await pumpApp(tester, boards: [_board()]);
+      await openBoard(tester);
+      await tapAndSettle(tester, find.text('Old'));
+      await tester.enterText(sheetField(), 'Typing');
+      await tester.pump();
+      db.failWrite = true;
+      await clearOldCell(tester);
+      db.failWrite = false;
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(savedGoal().title, 'Typing');
+      expect(find.text('cell.cleared'), findsNothing);
+    });
+
     testWidgets('2단에서 보던 보드를 지우고 되돌리면 그 보드가 다시 열린다', (tester) async {
       await pumpApp(
         tester,
@@ -1120,6 +1168,17 @@ void main() {
         expect(after.description, before.description);
         expect(after.progress, before.progress);
         expect(after.checklistItems.map((i) => (i.title, i.isDone)), [('A', false)]);
+      });
+
+      test('열린 보드가 닫힌 뒤에도 restoreGoal은 칸을 되돌린다', () async {
+        final current = container.read(currentBoardProvider.notifier);
+        await current.loadBoard(1);
+        final snapshot = await current.clearGoal(10);
+        current.clearBoard();
+
+        await current.restoreGoal(snapshot!);
+        expect(db.boards.first.subGoals.first.title, 'Old');
+        expect(db.boards.first.subGoals.first.checklistItems.single.title, 'A');
       });
     });
   });
