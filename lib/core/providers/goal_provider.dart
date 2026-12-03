@@ -143,6 +143,7 @@ final currentBoardProvider = StateNotifierProvider<CurrentBoardNotifier, Mandala
 });
 
 /// 이번 달에 완료 표시한 개수. 보드 목록이 다시 읽히거나(모든 저장 뒤) 달이 바뀌면 다시 센다.
+/// 완료 기록이 아니라 지금도 완료 상태인 것만 센다(완료를 풀거나 칸·보드를 지우면 빠진다).
 final monthlyCompletedProvider = FutureProvider<int>((ref) {
   ref.watch(mandalartBoardsProvider);
   final today = ref.watch(todayProvider);

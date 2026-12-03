@@ -227,7 +227,8 @@ class _FakeDb implements SQLiteHelper {
 
   @override
   Future<int> countCompletedSince(DateTime from) async {
-    bool since(DateTime? at) => at != null && !at.isBefore(from);
+    final now = DateTime.now();
+    bool since(DateTime? at) => at != null && !at.isBefore(from) && !at.isAfter(now);
     var count = 0;
     for (final goal in boards.expand((b) => b.subGoals)) {
       count += goal.checklistItems.where((i) => since(i.completedAt)).length;

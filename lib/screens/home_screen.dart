@@ -211,6 +211,9 @@ class _BoardListPane extends ConsumerWidget {
             ),
             data: (list) {
               if (list.isEmpty) return _HomeEmpty(onCreate: _openNew);
+              // 요약 줄이 나중에 끼어들어 목록이 밀리지 않도록 첫 개수를 읽을 때까지 기다린다.
+              final monthly = ref.watch(monthlyCompletedProvider);
+              if (monthly.isLoading && !monthly.hasValue) return const _HomeSkeleton();
               final selectedId = isTwoPane(context)
                   ? ref.watch(currentBoardProvider)?.id
                   : null;

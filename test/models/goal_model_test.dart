@@ -331,6 +331,13 @@ void main() {
       );
     });
 
+    test('UTC 표기의 완료 시각은 로컬로 읽는다', () {
+      final map = goal.toMap()..['completed_at'] = '2026-12-03T01:00:00.000Z';
+      final read = Goal.fromMap(map).completedAt!;
+      expect(read.isUtc, isFalse);
+      expect(read.isAtSameMomentAs(DateTime.utc(2026, 12, 3, 1)), isTrue);
+    });
+
     test('copyWith는 clearCompletedAt으로 지우고, 생략하면 유지한다', () {
       expect(goal.copyWith(clearCompletedAt: true).completedAt, isNull);
       expect(goal.copyWith(title: '수정').completedAt, at);

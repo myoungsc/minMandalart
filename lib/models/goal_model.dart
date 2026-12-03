@@ -45,9 +45,9 @@ class ChecklistItem {
       isDone: (map['is_done'] as int) == 1,
       position: map['position'] as int,
       createdAt: DateTime.parse(map['created_at'] as String),
-      // 예전 백업 파일에는 이 키가 없다.
+      // 예전 백업 파일에는 이 키가 없다. 문자열로 비교하므로 UTC 표기도 로컬로 맞춘다.
       completedAt: map['completed_at'] != null
-          ? DateTime.parse(map['completed_at'] as String)
+          ? DateTime.parse(map['completed_at'] as String).toLocal()
           : null,
     );
   }
@@ -136,7 +136,7 @@ class Goal {
           ? DateTime.parse(map['due_date'] as String)
           : null,
       completedAt: map['completed_at'] != null
-          ? DateTime.parse(map['completed_at'] as String)
+          ? DateTime.parse(map['completed_at'] as String).toLocal()
           : null,
       checklistItems: checklistItems,
     );

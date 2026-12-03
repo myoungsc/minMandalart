@@ -559,6 +559,15 @@ void main() {
 
       final later = DateTime.now().add(const Duration(minutes: 1));
       expect(await helper.countCompletedSince(later), 0);
+
+      // 지금보다 뒤의 시각은 세지 않는다.
+      await (await helper.database).update(
+        'goals',
+        {'completed_at': DateTime.now().add(const Duration(days: 30)).toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [goal.id],
+      );
+      expect(await helper.countCompletedSince(from), before + 2);
     });
 
     test('v3 DB를 v4로 올리면 기존 목표가 유지되고 마감일을 쓸 수 있다', () async {

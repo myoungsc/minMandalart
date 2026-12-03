@@ -219,21 +219,23 @@ class SQLiteHelper {
     return boards;
   }
 
-  /// [from] 이후에 사용자가 직접 완료 표시한 개수.
+  /// [from]부터 지금까지 사용자가 직접 완료 표시한 개수.
   /// 체크리스트 항목은 항목 수만큼, 체크리스트가 없는 칸은 칸 하나로 센다.
   /// 체크리스트가 있는 칸은 항목으로 이미 셌으므로 다시 세지 않는다.
+  /// 지금보다 뒤의 시각(시계가 앞서 있던 기기의 백업 등)은 세지 않는다.
   Future<int> countCompletedSince(DateTime from) async {
     final db = await database;
     final since = from.toIso8601String();
+    final now = DateTime.now().toIso8601String();
     final rows = await db.rawQuery(
       '''
       SELECT
-        (SELECT COUNT(*) FROM checklist_items WHERE completed_at >= ?) +
+        (SELECT COUNT(*) FROM checklist_items WHERE completed_at BETWEEN ? AND ?) +
         (SELECT COUNT(*) FROM goals g
-          WHERE g.completed_at >= ?
+          WHERE g.completed_at BETWEEN ? AND ?
             AND NOT EXISTS (SELECT 1 FROM checklist_items c WHERE c.goal_id = g.id)) AS n
       ''',
-      [since, since],
+      [since, now, since, now],
     );
     return rows.first['n'] as int;
   }
