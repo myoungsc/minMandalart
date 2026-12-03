@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/ads/ads.dart';
 import '../core/providers/goal_provider.dart';
+import '../core/providers/today_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/mm_widgets.dart';
 import '../models/goal_model.dart';
@@ -173,7 +174,6 @@ class _BoardListPane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.mm;
     final boards = ref.watch(mandalartBoardsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,36 +219,10 @@ class _BoardListPane extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _HomeSummary(),
+                    _HomeSummary(boards: list, onOpen: (board) => _openBoard(context, ref, board)),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
-                      child: Row(
-                        children: [
-                          Text(
-                            'home.my_boards'.tr(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: c.ink,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${list.length}',
-                              style: TextStyle(
-                                color: c.bg,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      child: _SectionTitle('home.my_boards'.tr(), list.length),
                     ),
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -285,33 +259,176 @@ class _BoardListPane extends ConsumerWidget {
   }
 }
 
-/// 보드 목록 위의 요약: 이번 달 완료 개수.
-class _HomeSummary extends ConsumerWidget {
-  const _HomeSummary();
+/// 목록 구역 제목: 글자 + 개수 알약.
+class _SectionTitle extends StatelessWidget {
+  final String text;
+  final int count;
+
+  const _SectionTitle(this.text, this.count);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final done = ref.watch(monthlyCompletedProvider).valueOrNull ?? 0;
-    if (done == 0) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final c = context.mm;
+    return Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, size: 18),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'home.monthly_done'.tr(namedArgs: {'count': '$done'}),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+          decoration: BoxDecoration(
+            color: c.ink,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              color: c.bg,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 보드 목록 위의 요약: 이번 달 완료 개수와 마감 임박 칸.
+class _HomeSummary extends ConsumerWidget {
+  final List<MandalartBoard> boards;
+  final void Function(MandalartBoard) onOpen;
+
+  const _HomeSummary({required this.boards, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.mm;
+    final done = ref.watch(monthlyCompletedProvider).valueOrNull ?? 0;
+    // 날짜가 바뀌면 남은 일수를 다시 계산하도록 오늘을 provider에서 읽는다.
+    final today = ref.watch(todayProvider);
+    final due = dueSoonGoals(boards, today);
+    if (done == 0 && due.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (done > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'home.monthly_done'.tr(namedArgs: {'count': '$done'}),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (due.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 2, 0, 10),
+            child: _SectionTitle('home.due_soon'.tr(), due.length),
+          ),
+          SettingsGroup(
+            children: [
+              for (final d in due.take(3))
+                _DueRow(
+                  board: d.board,
+                  goal: d.goal,
+                  days: d.days,
+                  onTap: () => onOpen(d.board),
+                ),
+            ],
+          ),
+          if (due.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'home.due_more'.tr(namedArgs: {'count': '${due.length - 3}'}),
+                style: TextStyle(fontSize: 12, color: c.muted),
+              ),
+            ),
+          const SizedBox(height: 18),
+        ],
+      ],
+    );
+  }
+}
+
+/// 마감 임박 한 줄: 칸 제목, 보드 이름, 남은 일수. 누르면 보드를 연다.
+class _DueRow extends StatelessWidget {
+  final MandalartBoard board;
+  final Goal goal;
+  final int days;
+  final VoidCallback onTap;
+
+  const _DueRow({
+    required this.board,
+    required this.goal,
+    required this.days,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.mm;
+    return Semantics(
+      // 행마다 별도 요소로 둔다. 합쳐지면 스크린리더가 행을 구분해 누를 수 없다.
+      container: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        goal.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      Text(
+                        board.centerGoal,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  dueLabel(days)!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: days < 0 ? c.error : c.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -28,7 +28,9 @@
     "error_body": "There was a problem reading data saved on this device. Please try again.",
     "retry": "Try again",
     "pick_board": "Pick a board to see it here",
-    "monthly_done": "Done this month: {count}"
+    "monthly_done": "Done this month: {count}",
+    "due_soon": "Due soon",
+    "due_more": "+{count} more"
   },
   "board": {
     "stats": "{done} done · {filled}/8 filled",

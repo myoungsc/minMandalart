@@ -317,6 +317,15 @@ class _CenterCell extends StatelessWidget {
   }
 }
 
+/// 마감 문구. 남은 일수가 없으면(마감일 없음, 완료한 칸) null.
+String? dueLabel(int? days) {
+  if (days == null) return null;
+  if (days == 0) return 'board.due_today'.tr();
+  return (days > 0 ? 'board.days_left' : 'board.days_over').tr(
+    namedArgs: {'days': '${days.abs()}'},
+  );
+}
+
 class BoardCell extends ConsumerWidget {
   final Goal goal;
 
@@ -333,15 +342,6 @@ class BoardCell extends ConsumerWidget {
     return due == null ? '${goal.title}, $status' : '${goal.title}, $status, $due';
   }
 
-  /// 마감 문구. 남은 일수가 없으면(마감일 없음, 완료한 칸) null.
-  String? _dueLabel(int? days) {
-    if (days == null) return null;
-    if (days == 0) return 'board.due_today'.tr();
-    return (days > 0 ? 'board.days_left' : 'board.days_over').tr(
-      namedArgs: {'days': '${days.abs()}'},
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.mm;
@@ -349,7 +349,7 @@ class BoardCell extends ConsumerWidget {
     // 날짜가 바뀌면 다시 그려지도록 오늘을 provider에서 읽고, 남은 일수는 한 번만 계산한다.
     final today = ref.watch(todayProvider);
     final days = status == GoalStatus.done ? null : goal.daysLeft(now: today);
-    final due = _dueLabel(days);
+    final due = dueLabel(days);
 
     if (status == GoalStatus.empty) {
       return _CellPress(

@@ -267,6 +267,7 @@ MandalartBoard _board({
   String? description,
   int position = 0,
   int progress = 80,
+  DateTime? dueDate,
 }) {
   final now = DateTime(2026);
   return MandalartBoard(
@@ -284,6 +285,7 @@ MandalartBoard _board({
           position: p,
           progress: p == position ? progress : 0,
           createdAt: now,
+          dueDate: p == position ? dueDate : null,
         ),
     ],
   );
@@ -420,6 +422,76 @@ void main() {
       expect(savedGoal().completedAt, isNull);
       expect(find.text('home.monthly_done'), findsNothing);
     });
+
+    DateTime inDays(int days) => DateTime.now().add(Duration(days: days));
+
+    /// 칸 [titles]에 모두 같은 마감일을 준 보드.
+    MandalartBoard dueBoard(int id, List<String> titles, int days, {String? name}) {
+      final board = _board(id: id, title: name ?? 'Board$id');
+      return board.copyWith(
+        subGoals: [
+          for (final g in board.subGoals)
+            g.position < titles.length
+                ? g.copyWith(title: titles[g.position], progress: 0, dueDate: inDays(days))
+                : g,
+        ],
+      );
+    }
+
+    testWidgets('마감이 2일 남은 칸이 마감 임박에 보이고, 누르면 그 보드가 열린다', (tester) async {
+      await pumpApp(tester, boards: [_board(dueDate: inDays(2))]);
+
+      expect(find.text('home.due_soon'), findsOneWidget);
+      expect(find.text('Old'), findsOneWidget);
+      expect(find.text('board.days_left'), findsOneWidget);
+
+      await tapAndSettle(tester, find.text('Old'));
+      expect(find.text('board.share'), findsOneWidget);
+    });
+
+    testWidgets('마감이 30일 뒤이거나 완료한 칸은 마감 임박에 없다', (tester) async {
+      await pumpApp(
+        tester,
+        boards: [
+          _board(dueDate: inDays(30)),
+          _board(id: 2, title: 'Done', progress: 100, dueDate: inDays(1)),
+        ],
+      );
+      expect(find.text('home.due_soon'), findsNothing);
+    });
+
+    testWidgets('대상이 4개면 3줄만 보이고 외 N개가 보인다', (tester) async {
+      await pumpApp(
+        tester,
+        boards: [dueBoard(1, ['A', 'B'], 1), dueBoard(2, ['C', 'D'], 2)],
+      );
+
+      expect(find.text('home.due_more'), findsOneWidget);
+      expect(find.text('board.days_left'), findsNWidgets(3));
+      expect(find.text('D'), findsNothing);
+    });
+
+    testWidgets('마감이 지난 행은 오류 색으로 표시한다', (tester) async {
+      await pumpApp(tester, boards: [_board(dueDate: inDays(-2))]);
+
+      final label = tester.widget<Text>(find.text('board.days_over'));
+      expect(label.style?.color, MmColors.light.error);
+    });
+
+    for (final width in [320.0, 360.0, 1000.0]) {
+      testWidgets('폭 $width에서 긴 제목과 보드 이름도 넘치지 않는다', (tester) async {
+        await pumpApp(
+          tester,
+          width: width,
+          boards: [
+            dueBoard(1, ['가' * 40], -3, name: '나' * 40),
+            dueBoard(2, ['W' * 40], 0, name: 'M' * 40),
+          ],
+        );
+        expect(find.text('home.due_soon'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('키보드와 안전 영역', () {
