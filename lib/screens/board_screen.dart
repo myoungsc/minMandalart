@@ -658,7 +658,7 @@ Future<void> _deleteBoard(BuildContext context, WidgetRef ref, MandalartBoard bo
     messenger,
     snackContext,
     'board.deleted'.tr(),
-    actionLabel: snapshot == null ? null : 'common.undo'.tr(),
+    actionLabel: 'common.undo'.tr(),
     onAction: snapshot == null
         ? null
         : () async {

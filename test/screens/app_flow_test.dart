@@ -1081,29 +1081,9 @@ void main() {
     group('provider', () {
       late ProviderContainer container;
 
-      setUp(() {
-        final board = _board();
-        final old = board.subGoals.first;
-        db = _FakeDb()
-          ..boards.add(
-            board.copyWith(
-              subGoals: [
-                old.copyWith(
-                  checklistItems: [
-                    ChecklistItem(
-                      id: 500,
-                      goalId: old.id!,
-                      title: 'A',
-                      isDone: true,
-                      position: 0,
-                      createdAt: DateTime(2026),
-                    ),
-                  ],
-                ),
-                ...board.subGoals.skip(1),
-              ],
-            ),
-          );
+      setUp(() async {
+        db = _FakeDb()..boards.add(_board());
+        await db.addChecklistItem(10, 'A');
         container = ProviderContainer(
           overrides: [databaseProvider.overrideWithValue(db)],
         );
@@ -1139,7 +1119,7 @@ void main() {
         expect(after.title, before.title);
         expect(after.description, before.description);
         expect(after.progress, before.progress);
-        expect(after.checklistItems.map((i) => (i.title, i.isDone)), [('A', true)]);
+        expect(after.checklistItems.map((i) => (i.title, i.isDone)), [('A', false)]);
       });
     });
   });

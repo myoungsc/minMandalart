@@ -180,24 +180,22 @@ class _CellSheetState extends ConsumerState<_CellSheet> {
     final goal = snapshot;
     if (!mounted || goal == null) return;
 
-    // 시트가 닫힌 뒤에 눌리므로 ref와 이 State의 context를 쓰지 않는다.
+    // 시트가 닫힌 뒤에 눌리므로 ref와 이 State의 context를 쓰지 않는다(_notifier·_messenger 필드는 그 뒤에도 쓸 수 있다).
     // messenger.context는 Theme보다 위라 context.mm을 못 찾으므로 루트 Navigator의 context를 쓴다.
-    final notifier = _notifier;
-    final messenger = _messenger;
     final rootContext = Navigator.of(context, rootNavigator: true).context;
     showMmSnack(
-      messenger,
+      _messenger,
       context,
       'cell.cleared'.tr(),
       actionLabel: 'common.undo'.tr(),
       onAction: () async {
         try {
-          await notifier.restoreGoal(goal);
+          await _notifier.restoreGoal(goal);
           if (rootContext.mounted) {
-            showMmSnack(messenger, rootContext, 'cell.restored'.tr());
+            showMmSnack(_messenger, rootContext, 'cell.restored'.tr());
           }
         } catch (e) {
-          messenger.showSnackBar(
+          _messenger.showSnackBar(
             SnackBar(content: Text('common.error'.tr(namedArgs: {'error': '$e'}))),
           );
         }
