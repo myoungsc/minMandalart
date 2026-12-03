@@ -760,6 +760,23 @@ void main() {
       ]);
     });
 
+    test('완료한 칸을 비운 뒤 되돌리면 칸과 항목의 완료 시각이 비우기 전 값 그대로다', () async {
+      await helper.updateGoalText(goal.id!, '제목', null);
+      await helper.addChecklistItem(goal.id!, 'A');
+      await helper.setChecklistItemDone((await reload()).checklistItems.single, true);
+      final snapshot = await reload();
+      expect(snapshot.completedAt, isNotNull);
+      expect(snapshot.checklistItems.single.completedAt, isNotNull);
+
+      await helper.clearGoal(goal.id!);
+      expect((await reload()).completedAt, isNull);
+      await helper.restoreGoal(snapshot);
+
+      final restored = await reload();
+      expect(restored.completedAt, snapshot.completedAt);
+      expect(restored.checklistItems.single.completedAt, snapshot.checklistItems.single.completedAt);
+    });
+
     test('되돌리기 전에 새로 넣은 항목은 남지 않는다', () async {
       await helper.updateGoalText(goal.id!, '제목', null);
       await helper.addChecklistItem(goal.id!, 'A');
