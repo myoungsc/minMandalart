@@ -1,6 +1,6 @@
-• Ajout d’un rappel quotidien (Réglages > Rappel).
-  - Recevez une notification « Vos objectifs du jour » par jour, à l’heure de votre choix
-  - L’autorisation des notifications n’est demandée que lorsque vous l’activez
-• Vous pouvez maintenant fixer une échéance à chaque sous-objectif.
-  - Les cases affichent les jours restants et ressortent une fois l’échéance passée
-• En partageant un tableau, vous pouvez choisir une image claire ou sombre.
+• Vous pouvez désormais annuler une suppression faite par erreur.
+  - Après avoir supprimé un tableau ou vidé une case, touchez « Annuler » dans les 5 secondes pour le récupérer
+• Nouvelle section « Échéances proches » sur l’écran d’accueil.
+  - Regroupe les sous-objectifs de tous les tableaux dont l’échéance tombe dans les 7 jours ou est dépassée
+  - Touchez-en un pour ouvrir directement son tableau
+• Voyez sur l’écran d’accueil combien de tâches vous avez terminées ce mois-ci.
